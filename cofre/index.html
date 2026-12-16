@@ -131,6 +131,7 @@ button { font: inherit; color: inherit; }
 .musica:focus-visible { outline: 2px solid var(--crema); outline-offset: 3px; }
 .chispa { position: fixed; left: 0; top: 0; width: 16px; height: 16px; margin: -8px 0 0 -8px; pointer-events: none; z-index: 30; }
 noscript p { padding: 24px; text-align: center; }
+.cargando .escena, .cargando .musica { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .listo { animation: none; } }
 </style>
 </head>
@@ -314,25 +315,32 @@ noscript p { padding: 24px; text-align: center; }
     btnMusica.querySelector('svg').innerHTML = suena ? ICO_SUENA : ICO_MUDA;
     btnMusica.setAttribute('aria-pressed', String(suena)); btnMusica.setAttribute('aria-label', suena ? 'Silenciar la música' : 'Poner la música');
   }
+  var audioId = 0;
+  function crearAudio(url) {
+    audioUrl = url; audio = new Audio(url); audio.loop = true; audio.preload = 'auto';
+    audio.addEventListener('play', pintarMusica); audio.addEventListener('pause', pintarMusica);
+  }
   function ponerAudio(src) {
     clearInterval(fadeT); if (audio) audio.pause();
     if (audioUrl.indexOf('blob:') === 0) URL.revokeObjectURL(audioUrl);
-    audio = null; audioSrc = src || ''; audioUrl = '';
-    if (audioSrc) {
-      audioUrl = aBlobUrl(audioSrc); audio = new Audio(audioUrl); audio.loop = true; audio.preload = 'auto';
-      audio.addEventListener('play', pintarMusica); audio.addEventListener('pause', pintarMusica);
+    audio = null; audioSrc = src || ''; audioUrl = ''; var id = ++audioId;
+    if (/^data:/.test(audioSrc)) crearAudio(aBlobUrl(audioSrc));
+    else if (audioSrc && window.fetch) {   // canción publicada junto al regalo: se baja mientras esperas la hora
+      fetch(audioSrc).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); })
+        .then(function (bl) { if (id === audioId && !audio) crearAudio(URL.createObjectURL(bl)); }).catch(function () {});
     }
     btnMusica.hidden = !audioSrc || estado === 'caja';
     pintarMusica();
   }
   function tocar() {   // entra suave, de 0 a volumen normal
-    if (!audio) return;
+    if (!audioSrc) return;
+    if (!audio) crearAudio(audioSrc);   // si todavía no se terminó de bajar, se reproduce directo
     clearInterval(fadeT); audio.volume = 0;
     var p = audio.play(); if (p && p.catch) p.catch(function () {});
     var v = 0; fadeT = setInterval(function () { v += .05; audio.volume = Math.min(.8, v); if (v >= .8) clearInterval(fadeT); }, 110);
     pintarMusica();
   }
-  btnMusica.addEventListener('click', function () { if (!audio) return; if (audio.paused) tocar(); else { clearInterval(fadeT); audio.pause(); } });
+  btnMusica.addEventListener('click', function () { if (!audioSrc) return; if (!audio || audio.paused) tocar(); else { clearInterval(fadeT); audio.pause(); } });
 
   /* ---------- cuenta regresiva ---------- */
   var objetivo = 0, forzar = false, esListo = null;
@@ -464,9 +472,42 @@ noscript p { padding: 24px; text-align: center; }
     else if (d.tipo === 'cofre-demo') { forzar = true; reiniciar(); tick(); later(function () { if (estado === 'caja') abrirCaja(); }, 600); }
   });
 
+  /* ---------- contenido que viaja dentro del link ----------
+     La dirección puede terminar en #c=<texto comprimido>. Ese texto lleva la fecha, el mensaje y la firma;
+     como va después del «#», nunca llega a ningún servidor. Formatos: d1. (comprimido) y r1. (sin comprimir). */
+  function deBase64url(t) {
+    t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '=';
+    var bin = atob(t), a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return a;
+  }
+  function leerDelLink() {   // Promise: undefined si el link no trae contenido, null si viene dañado, o el objeto
+    var m = /[#&]c=([^&]+)/.exec(location.hash);
+    if (!m) return Promise.resolve(undefined);
+    var parse = function (txt) { try { var o = JSON.parse(txt); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
+    try {
+      var tipo = m[1].slice(0, 3), datos = deBase64url(m[1].slice(3));
+      if (tipo === 'r1.') return Promise.resolve(parse(new TextDecoder().decode(datos)));
+      if (tipo === 'd1.' && window.DecompressionStream) {
+        var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(datos); w.close();
+        return new Response(ds.readable).text().then(parse, function () { return null; });
+      }
+    } catch (e) {}
+    return Promise.resolve(null);
+  }
+
   var inicial = leerContenido();
+  if (/[#&]c=/.test(location.hash)) document.documentElement.classList.add('cargando');
   aplicar(inicial);
   ponerAudio(inicial.musica.data || inicial.musica.src);
+  leerDelLink().then(function (c) {
+    if (c === null) {
+      $('cajavista').innerHTML = '<p class="encabezado">Este link parece estar incompleto.</p><p class="fecha-ap">Pídele a quien te lo envió que lo mande de nuevo.</p>';
+    } else if (c !== undefined) {
+      var n = normalizar(c); aplicar(n); ponerAudio(n.musica.data || n.musica.src);
+    }
+    document.documentElement.classList.remove('cargando');
+  });
   if (window.parent !== window) window.parent.postMessage({ tipo: 'cofre-listo' }, '*');
 })();
 </script>

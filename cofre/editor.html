@@ -67,6 +67,8 @@ input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px
 .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .grupo { display: flex; flex-wrap: wrap; gap: 10px; }
 .nota { color: var(--tinta2); font-size: 13px; }
+.link-caja { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.4px dashed var(--tinta); border-radius: 12px; background: #fff; }
+.link-caja input { width: 100%; padding: 9px 10px; border: 1.4px solid var(--linea); border-radius: 8px; font: 400 12.5px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--tinta); background: var(--papel2); text-overflow: ellipsis; }
 .musica-fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .musica-fila .nota { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; color: var(--cuerpo); }
 details.como { border-top: 1px dashed var(--linea); padding-top: 12px; }
@@ -131,7 +133,19 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
 
     <section class="bloque" aria-labelledby="h-gua">
       <h2 id="h-gua">Guardar y compartir</h2>
-      <p class="ayuda"><b>Descargar el regalo</b> crea un solo archivo con todo adentro. Lo puedes mandar por WhatsApp, correo o Drive, y se abre sin internet.</p>
+      <p class="ayuda"><b>Crear link</b> genera una dirección con tu mensaje adentro. Se la mandas a quien quieras. No necesitas GitHub ni ninguna cuenta.</p>
+      <div class="grupo"><button type="button" class="btn" id="b-link">Crear link</button></div>
+      <div class="link-caja" id="link-caja" hidden>
+        <input type="text" id="link-txt" readonly aria-label="Link del regalo" spellcheck="false">
+        <div class="grupo"><button type="button" class="btn chico" id="b-link-copiar">Copiar link</button><button type="button" class="btn sec chico" id="b-link-abrir">Abrir para probarlo</button></div>
+        <p class="nota" id="link-nota"></p>
+      </div>
+      <details class="como">
+        <summary>¿Y la música en el link?</summary>
+        <p>La canción no viaja dentro del link porque pesa demasiado. Si quieres música en el link, pásale la canción a Claude en el chat (una sola vez). Él la publica y te dice el nombre del archivo; lo escribes aquí y el link la incluye.</p>
+        <label class="campo"><span class="rotulo">Nombre del archivo de música publicado (opcional)</span><input type="text" id="f-enlace-musica" maxlength="80" autocomplete="off" spellcheck="false" placeholder="musica/mi-cancion.mp3"></label>
+      </details>
+      <p class="ayuda"><b>Descargar el regalo</b> crea un solo archivo con todo adentro, con música incluida. Lo puedes mandar por WhatsApp, correo o Drive, y se abre sin internet.</p>
       <div class="grupo">
         <button type="button" class="btn sec chico" id="b-copiar">Copiar contenido</button>
         <button type="button" class="btn sec chico" id="b-json">Descargar contenido</button>
@@ -142,7 +156,8 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
       <p class="nota" id="peso"></p>
       <details class="como">
         <summary>¿Cómo cambio lo que ve quien abre el link?</summary>
-        <p>El link publicado no cambia solo. Cuando termines, toca «Descargar contenido» (o «Copiar contenido» si no pusiste música) y pásaselo a Claude en el chat. Él lo publica y el link se actualiza en unos 5 a 10 minutos.</p>
+        <p>Cada link lleva su mensaje adentro, así que no cambia solo. Si cambias algo, toca «Crear link» otra vez y manda el link nuevo; el anterior sigue mostrando lo anterior.</p>
+        <p>Si prefieres que lo publique Claude en una dirección propia (por ejemplo con música), toca «Descargar contenido» y pásaselo en el chat.</p>
       </details>
     </section>
   </main>
@@ -190,7 +205,8 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
       apertura: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(c.apertura) ? c.apertura : '2026-12-25T00:00',
       encabezado: String(c.encabezado == null ? 'Tu regalo se abre en' : c.encabezado).slice(0, 60),
       saludo: String(c.saludo || '').slice(0, 80), mensaje: String(c.mensaje || '').slice(0, 2500), firma: String(c.firma || '').slice(0, 120),
-      musica: { nombre: String(m.nombre || '').slice(0, 80), data: audioSeguro(m.data), src: audioRuta(m.src) }
+      musica: { nombre: String(m.nombre || '').slice(0, 80), data: audioSeguro(m.data), src: audioRuta(m.src) },
+      enlaceMusica: audioRuta(c.enlaceMusica)
     };
   }
   function clon(o) { return JSON.parse(JSON.stringify(o)); }
@@ -236,6 +252,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
 
   /* ---------- campos ---------- */
   function pintarCampos() {
+    $('f-enlace-musica').value = C.enlaceMusica || '';
     $('f-apertura').value = C.apertura; $('f-encabezado').value = C.encabezado; $('f-saludo').value = C.saludo; $('f-mensaje').value = C.mensaje; $('f-firma').value = C.firma;
     $('c-mensaje').textContent = C.mensaje.length + '/2500';
   }
@@ -246,6 +263,47 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
       guardar(); enviar();
     });
   });
+
+  $('f-enlace-musica').addEventListener('input', function (e) { C.enlaceMusica = audioRuta(e.target.value.trim()); guardar(); });
+
+  /* ---------- link con el mensaje adentro ---------- */
+  var PUBLICA = 'https://mvrtinac.github.io/florece/cofre/';
+  function aBase64url(bytes) {
+    var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function comprimir(texto) {
+    var datos = new TextEncoder().encode(texto);
+    if (!window.CompressionStream) return Promise.resolve('r1.' + aBase64url(datos));
+    var cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter(); w.write(datos); w.close();
+    return new Response(cs.readable).arrayBuffer().then(function (b) { return 'd1.' + aBase64url(new Uint8Array(b)); });
+  }
+  function crearLink() {
+    var c = normalizar(C), o = { apertura: c.apertura, encabezado: c.encabezado, saludo: c.saludo, mensaje: c.mensaje, firma: c.firma, musica: { nombre: '', data: '', src: c.enlaceMusica } };
+    var base = /\.github\.io$/.test(location.hostname) ? new URL('./', location.href).href : PUBLICA;
+    return comprimir(JSON.stringify(o)).then(function (t) { return base + '#c=' + t; });
+  }
+  $('b-link').addEventListener('click', function () {
+    var btn = this; btn.disabled = true;
+    crearLink().then(function (url) {
+      $('link-txt').value = url; $('link-caja').hidden = false;
+      var n = url.length, notas = ['El link tiene ' + n + ' caracteres.'];
+      if (n > 2000) notas.push('Es largo: funciona en WhatsApp y en el correo, pero algunas apps de mensajes muy antiguas podrían cortarlo. Acorta el mensaje si ves problemas.');
+      notas.push(C.musica.data && !C.enlaceMusica ? 'La música que elegiste no viaja en el link. Mira «¿Y la música en el link?» más arriba.' : (C.enlaceMusica ? 'Lleva la música «' + C.enlaceMusica + '».' : 'Sin música.'));
+      if (!/\.github\.io$/.test(location.hostname)) notas.push('Este panel no está en la dirección publicada, así que el link apunta a ' + PUBLICA + ' y funcionará cuando esa versión esté publicada.');
+      $('link-nota').textContent = notas.join(' ');
+      $('link-txt').focus(); $('link-txt').select();
+    }).catch(function () { aviso('No pude crear el link. Prueba con «Descargar el regalo».', true); }).then(function () { btn.disabled = false; });
+  });
+  $('b-link-copiar').addEventListener('click', function () {
+    var t = $('link-txt').value; if (!t) return;
+    var ok = function () { aviso('Link copiado. Ya puedes pegarlo en un mensaje.'); };
+    var viejo = function () { $('link-txt').select(); try { document.execCommand('copy') ? ok() : aviso('Selecciona el link y cópialo a mano.', true); } catch (e) { aviso('Selecciona el link y cópialo a mano.', true); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, viejo); else viejo();
+  });
+  $('b-link-abrir').addEventListener('click', function () { var t = $('link-txt').value; if (t) window.open(t, '_blank', 'noopener'); });
+  // si cambias algo después de crear el link, el link anterior ya no es el de ahora
+  ['f-apertura', 'f-encabezado', 'f-saludo', 'f-mensaje', 'f-firma', 'f-enlace-musica'].forEach(function (id) { $(id).addEventListener('input', function () { if (!$('link-caja').hidden) $('link-nota').textContent = 'Cambiaste algo después de crear este link. Toca «Crear link» otra vez.'; }); });
 
   /* ---------- música ---------- */
   var TIPOS = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', webm: 'audio/webm' };
