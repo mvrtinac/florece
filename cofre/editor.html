@@ -142,7 +142,8 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
       </div>
       <details class="como">
         <summary>¿Y la música en el link?</summary>
-        <p>La canción no viaja dentro del link porque pesa demasiado. Si quieres música en el link, pásale la canción a Claude en el chat (una sola vez). Él la publica y te dice el nombre del archivo; lo escribes aquí y el link la incluye.</p>
+        <p>Una canción de tu dispositivo no puede viajar dentro del link porque pesa demasiado. Por eso el link usa una canción ya publicada: «Un poco de suerte» (NVSCVR), que viene puesta aquí abajo. Si quieres otra, pásasela a Claude en el chat una sola vez; él la publica, te dice el nombre del archivo y lo escribes en este campo. Para no poner música, deja el campo vacío.</p>
+        <div class="grupo"><button type="button" class="btn sec chico" id="b-usar-cancion">Usar «Un poco de suerte»</button></div>
         <label class="campo"><span class="rotulo">Nombre del archivo de música publicado (opcional)</span><input type="text" id="f-enlace-musica" maxlength="80" autocomplete="off" spellcheck="false" placeholder="musica/mi-cancion.mp3"></label>
       </details>
       <p class="ayuda"><b>Descargar el regalo</b> crea un solo archivo con todo adentro, con música incluida. Lo puedes mandar por WhatsApp, correo o Drive, y se abre sin internet.</p>
@@ -216,6 +217,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
   function bdPoner(k, v) { return bd().then(function (db) { return new Promise(function (ok, mal) { var t = db.transaction('k', 'readwrite'); if (v == null) t.objectStore('k').delete(k); else t.objectStore('k').put(v, k); t.oncomplete = ok; t.onerror = function () { mal(t.error); }; }); }); }
   function bdLeer(k) { return bd().then(function (db) { return new Promise(function (ok, mal) { var q = db.transaction('k').objectStore('k').get(k); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { mal(q.error); }; }); }); }
 
+  var CANCION = 'musica/un-poco-de-suerte.mp3';   // canción ya publicada junto al regalo
   var C = normalizar(leerLocal() || EJEMPLO), listo = false, timerEnv = 0, timerAv = 0, audioVer = 0, audioEnv = -1;
 
   /* ---------- avisos y estado ---------- */
@@ -264,6 +266,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
     });
   });
 
+  $('b-usar-cancion').addEventListener('click', function () { C.enlaceMusica = CANCION; $('f-enlace-musica').value = CANCION; guardar(); aviso('Listo: el link usará «Un poco de suerte».'); if (!$('link-caja').hidden) $('link-nota').textContent = 'Cambiaste algo después de crear este link. Toca «Crear link» otra vez.'; });
   $('f-enlace-musica').addEventListener('input', function (e) { C.enlaceMusica = audioRuta(e.target.value.trim()); guardar(); });
 
   /* ---------- link con el mensaje adentro ---------- */
@@ -377,7 +380,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
     var b = this;
     if (!b.classList.contains('pide')) { b.classList.add('pide'); b.textContent = '¿Seguro? Se pierde lo que escribiste'; clearTimeout(pideEj); pideEj = setTimeout(function () { b.classList.remove('pide'); b.textContent = 'Volver al ejemplo'; }, 4000); return; }
     clearTimeout(pideEj); b.classList.remove('pide'); b.textContent = 'Volver al ejemplo';
-    C = normalizar(clon(EJEMPLO)); pintarCampos(); ponerMusica('', ''); aviso('Volvió el ejemplo.');
+    C = normalizar(clon(EJEMPLO)); C.enlaceMusica = CANCION; pintarCampos(); ponerMusica('', ''); aviso('Volvió el ejemplo.');
   });
 
   /* ---------- pestañas del celular ---------- */
@@ -389,6 +392,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
     });
   });
 
+  var previo = leerLocal(); if (!previo || previo.enlaceMusica === undefined) C.enlaceMusica = CANCION;
   pintarCampos(); pintarMusica(); guardar();
   bdLeer('musica').then(function (m) {
     if (m && m.data && audioSeguro(m.data)) { C.musica = { nombre: String(m.nombre || '').slice(0, 80), data: m.data, src: '' }; audioVer++; pintarMusica(); guardar(); enviar(true); }
