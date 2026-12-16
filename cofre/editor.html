@@ -18,7 +18,7 @@
 :root {
   color-scheme: light;
   --papel: #F7EFE6; --papel2: #FBF6EC; --tinta: #14213D; --tinta2: #5B6479; --cuerpo: #2E3850;
-  --burdeo: #8E2748; --burdeo2: #6B1A34; --rosa: #F1D9DE; --marino: #213A6B; --linea: rgba(20, 33, 61, .28);
+  --burdeo: #8E2748; --burdeo2: #6B1A34; --rosa: #F1D9DE; --marino: #4A1126; --linea: rgba(20, 33, 61, .28);
   --serif: 'Lora', Georgia, 'Times New Roman', serif;
   --sans: 'Poppins', 'Segoe UI', system-ui, sans-serif;
 }
@@ -32,6 +32,7 @@ body {
 }
 h1, h2, p { margin: 0; }
 button { font: inherit; color: inherit; cursor: pointer; }
+[hidden] { display: none !important; }
 .cab, .app { max-width: 1100px; margin: 0 auto; }
 .eyebrow { font: 500 11px/1.2 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--burdeo); }
 .cab h1 { font: 600 clamp(26px, 5vw, 34px)/1.15 var(--serif); margin-top: 4px; }
@@ -73,8 +74,10 @@ details.como summary { cursor: pointer; font-weight: 500; font-size: 14px; }
 details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
 
 .vista { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.vista .grupo { flex-wrap: nowrap; gap: 6px; justify-content: center; }
+.vista .btn.chico { padding: 0 10px; font-size: 12.5px; }
 @media (min-width: 960px) { .vista { position: sticky; top: 16px; } }
-.marco { width: 100%; max-width: 390px; height: calc(100dvh - 190px); min-height: 480px; border: 1.8px solid var(--tinta); border-radius: 26px; overflow: hidden; background: var(--marino); box-shadow: 4px 5px 0 var(--marino); }
+.marco { width: 100%; max-width: 390px; height: calc(100dvh - 235px); min-height: 440px; border: 1.8px solid var(--tinta); border-radius: 26px; overflow: hidden; background: #6B1A34; box-shadow: 4px 5px 0 var(--burdeo2); }
 @media (min-width: 960px) { .marco { height: min(800px, calc(100dvh - 160px)); } }
 .marco iframe { display: block; width: 100%; height: 100%; border: 0; }
 
@@ -123,7 +126,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
         <button type="button" class="btn sec chico" id="m-elegir">Elegir canción</button>
         <button type="button" class="btn sec chico" id="m-quitar" hidden>Quitar</button>
         <input type="file" id="f-musica" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav" hidden></div>
-      <p class="ayuda">Empieza a sonar cuando se abre el candado y se repite mientras lees la carta. Máximo 8 MB. Para probarla, usa «Probar la apertura» en la vista de al lado y toca el parlante.</p>
+      <p class="ayuda">Empieza a sonar cuando se abre el candado y se repite mientras lees la carta. Máximo 8 MB. Para probarla, usa «Ver la apertura» en la vista de al lado y toca el parlante.</p>
     </section>
 
     <section class="bloque" aria-labelledby="h-gua">
@@ -146,8 +149,8 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
 
   <aside class="vista" id="vista" aria-label="Vista en vivo del regalo">
     <div class="marco"><iframe id="previa" src="index.html" title="Vista en vivo de la carta"></iframe></div>
-    <div class="grupo"><button type="button" class="btn sec chico" id="v-real">Cuenta regresiva</button><button type="button" class="btn sec chico" id="v-probar">Probar la apertura</button></div>
-    <p class="nota">Vista en vivo. «Probar la apertura» hace como si ya fuera la hora, para que arrastres la llave.</p>
+    <div class="grupo"><button type="button" class="btn sec chico" id="v-real">Cuenta regresiva</button><button type="button" class="btn sec chico" id="v-probar">Probar la llave</button><button type="button" class="btn sec chico" id="v-demo">Ver la apertura</button></div>
+    <p class="nota">Vista en vivo. «Probar la llave» hace como si ya fuera la hora para que la arrastres. «Ver la apertura» la muestra sola.</p>
   </aside>
 </div>
 
@@ -229,6 +232,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
   $('previa').addEventListener('load', function () { listo = true; post(); });
   $('v-real').addEventListener('click', function () { mandar({ tipo: 'cofre-modo', listo: false }); mandar({ tipo: 'cofre-reiniciar' }); });
   $('v-probar').addEventListener('click', function () { mandar({ tipo: 'cofre-modo', listo: true }); mandar({ tipo: 'cofre-reiniciar' }); });
+  $('v-demo').addEventListener('click', function () { mandar({ tipo: 'cofre-demo' }); });
 
   /* ---------- campos ---------- */
   function pintarCampos() {
@@ -266,7 +270,7 @@ details.como p { margin-top: 8px; color: var(--cuerpo); font-size: 14px; }
     fr.onerror = function () { aviso('No pude leer esa canción. Prueba con otra.', true); };
     fr.onload = function () {
       var data = String(fr.result).replace(/^data:[^;,]*/, 'data:' + tipo);
-      ponerMusica(file.name.replace(/\.[^.]+$/, '').slice(0, 80), data); aviso('Música lista. Usa «Probar la apertura» para escucharla.');
+      ponerMusica(file.name.replace(/\.[^.]+$/, '').slice(0, 80), data); aviso('Música lista. Usa «Ver la apertura» y toca el parlante para escucharla.');
     };
     fr.readAsDataURL(file);
   });
